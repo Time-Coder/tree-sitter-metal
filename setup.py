@@ -20,6 +20,7 @@ from os import name as os_name
 from os.path import isdir, join
 
 from setuptools import Extension, setup
+from sysconfig import get_config_var
 from setuptools.command.build import build
 
 # `wheel` backs only bdist_wheel. This module is also imported for sdist,
@@ -45,6 +46,15 @@ class Build(build):
         super().run()
 
 
+# The limited API floor is 3.7 (0x03070000) so one abi3 wheel works on every
+# CPython from 3.7 upward. A FREE-THREADED build (Py_GIL_DISABLED, e.g. the
+# python3.14t a recent manylinux image offers) cannot carry Py_LIMITED_API at
+# all, so the macro and the bdist_wheel tag option below are both conditional
+# on this flag -- on one, that build gets a version-specific wheel, which is
+# the honest tag for its ABI.
+limited_api = not get_config_var("Py_GIL_DISABLED")
+
+
 setup(
     ext_package="tree_sitter_metal",
     ext_modules=[
@@ -60,11 +70,12 @@ setup(
                 # parser uses without it; `-std=c11` plus hidden symbols elsewhere.
                 ["/std:c11", "/utf-8"] if os_name == "nt" else ["-std=c11", "-fvisibility=hidden"]
             ),
-            define_macros=[
+            define_macros=(
                 # The limited API floor is 3.7 and the tag is abi3, so one wheel
                 # serves 3.7 through 3.15. `binding.c` uses only PyModuleDef,
                 # PyModuleDef_Init and PyCapsule_New, all of which are stable ABI.
-                ("Py_LIMITED_API", "0x03070000"),
+                [("Py_LIMITED_API", "0x03070000")] if limited_api else [])
+                + [
                 ("PY_SSIZE_T_CLEAN", None),
                 # TREE_SITTER_HIDE_SYMBOLS is deliberately NOT defined here, even
                 # though it would keep the grammar's symbols out of the dynamic
