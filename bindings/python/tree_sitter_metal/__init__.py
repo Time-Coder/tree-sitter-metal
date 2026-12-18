@@ -14,7 +14,7 @@ import tree_sitter
 # reader rather than importing this module, which is required here because the
 # module needs `_binding` and that extension does not exist until after the
 # build. The published metadata and this attribute therefore cannot disagree.
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 
 def _library():
